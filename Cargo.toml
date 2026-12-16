@@ -1,0 +1,10 @@
+[package]
+name = "light-teleprompter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A small always-on-top teleprompter"
+
+[dependencies]
+eframe = { version = "0.33.3", default-features = false, features = ["default_fonts", "glow", "persistence", "x11"] }
+serde = { version = "1", features = ["derive"] }
