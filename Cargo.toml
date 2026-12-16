@@ -1,6 +1,6 @@
 [package]
 name = "light-teleprompter"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 description = "A small always-on-top teleprompter"
@@ -8,6 +8,7 @@ description = "A small always-on-top teleprompter"
 [dependencies]
 eframe = { version = "0.33.3", default-features = false, features = ["default_fonts", "glow", "persistence", "x11"] }
 serde = { version = "1", features = ["derive"] }
+unicode-segmentation = "1"
 
 [build-dependencies]
 embed-resource = "3"

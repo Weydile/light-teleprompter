@@ -1140,11 +1140,12 @@ dependencies = [
 
 [[package]]
 name = "light-teleprompter"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "embed-resource",
  "serde",
+ "unicode-segmentation",
 ]
 
 [[package]]

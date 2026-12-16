@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Color32, FontId, Key, Modifiers, RichText, Stroke, ViewportCommand};
 use serde::{Deserialize, Serialize};
+use unicode_segmentation::UnicodeSegmentation;
 
 const BACKGROUND: Color32 = Color32::from_rgb(15, 19, 22);
 const CHROME: Color32 = Color32::from_rgb(25, 32, 36);
@@ -14,14 +15,14 @@ const TEXT: Color32 = Color32::from_rgb(234, 240, 237);
 const MUTED: Color32 = Color32::from_rgb(164, 178, 176);
 const ACCENT: Color32 = Color32::from_rgb(145, 225, 193);
 const GUIDE: Color32 = Color32::from_rgb(32, 47, 46);
-const SPEED_RANGE: std::ops::RangeInclusive<f32> = 10.0..=240.0;
+const WORDS_PER_MINUTE_RANGE: std::ops::RangeInclusive<f32> = 30.0..=400.0;
 const FONT_RANGE: std::ops::RangeInclusive<f32> = 20.0..=80.0;
 
 #[derive(Deserialize, Serialize)]
 #[serde(default)]
 struct Settings {
     script: String,
-    speed: f32,
+    words_per_minute: f32,
     font_size: f32,
     always_on_top: bool,
 }
@@ -30,7 +31,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             script: "Привет! Это ваш суфлёр.\n\nОткройте «Редактор», чтобы вставить свой сценарий. Нажмите пробел, чтобы запустить или приостановить прокрутку.\n\nЧитайте по выделенной строке. Скорость и размер текста можно менять прямо во время чтения.\n\nКогда будете готовы, переставьте окно поближе к камере. Удачной записи!".into(),
-            speed: 45.0,
+            words_per_minute: 130.0,
             font_size: 36.0,
             always_on_top: true,
         }
@@ -66,6 +67,26 @@ impl Playback {
             self.running = false;
         }
     }
+
+    fn resize_track(&mut self, end: f32) {
+        let progress = if self.end > 0.0 {
+            self.offset / self.end
+        } else {
+            0.0
+        };
+        self.end = end;
+        self.seek(end * progress);
+    }
+
+    fn automatic_scroll(
+        &self,
+        elapsed_seconds: f32,
+        words_per_minute: f32,
+        word_count: usize,
+    ) -> f32 {
+        let duration_seconds = word_count.max(1) as f32 / words_per_minute * 60.0;
+        self.end * (elapsed_seconds / duration_seconds)
+    }
 }
 
 struct ScriptLayout {
@@ -74,6 +95,7 @@ struct ScriptLayout {
     pixels_per_point: f32,
     galley: Arc<egui::Galley>,
     line_height: f32,
+    word_count: usize,
 }
 
 struct Teleprompter {
@@ -90,9 +112,10 @@ impl Teleprompter {
             .storage
             .and_then(|storage| eframe::get_value(storage, eframe::APP_KEY))
             .unwrap_or_default();
-        settings.speed = settings
-            .speed
-            .clamp(*SPEED_RANGE.start(), *SPEED_RANGE.end());
+        settings.words_per_minute = settings.words_per_minute.clamp(
+            *WORDS_PER_MINUTE_RANGE.start(),
+            *WORDS_PER_MINUTE_RANGE.end(),
+        );
         settings.font_size = settings
             .font_size
             .clamp(*FONT_RANGE.start(), *FONT_RANGE.end());
@@ -221,13 +244,14 @@ impl Teleprompter {
 
                 ui.horizontal(|ui| {
                     ui.label("Скорость");
-                    let speed = egui::DragValue::new(&mut self.settings.speed)
-                        .range(SPEED_RANGE)
+                    let speed = egui::DragValue::new(&mut self.settings.words_per_minute)
+                        .range(WORDS_PER_MINUTE_RANGE)
                         .fixed_decimals(0)
                         .speed(1.0)
-                        .suffix(" px/с");
-                    ui.add(speed)
-                        .on_hover_text("Перетащите или нажмите для ввода");
+                        .suffix(" слов/мин");
+                    ui.add(speed).on_hover_text(
+                        "Средняя скорость по всему сценарию. Перетащите или нажмите для ввода",
+                    );
                     ui.separator();
                     ui.label("Шрифт");
                     let size = egui::DragValue::new(&mut self.settings.font_size)
@@ -298,13 +322,14 @@ impl Teleprompter {
                 pixels_per_point,
                 galley,
                 line_height,
+                word_count: text.unicode_words().count(),
             });
         }
 
         let layout = self.layout.as_ref().unwrap();
         let end = (layout.galley.size().y - layout.line_height).max(0.0);
         if self.playback.end != end {
-            self.playback.end = end;
+            self.playback.resize_track(end);
             ui.ctx().request_repaint();
         }
         let scroll = if response.hovered() {
@@ -313,7 +338,11 @@ impl Teleprompter {
             0.0
         };
         let advance = if self.playback.running {
-            self.settings.speed * ui.input(|input| input.stable_dt.min(0.1))
+            self.playback.automatic_scroll(
+                ui.input(|input| input.stable_dt.min(0.1)),
+                self.settings.words_per_minute,
+                layout.word_count,
+            )
         } else {
             0.0
         };
@@ -424,5 +453,24 @@ mod tests {
         playback.seek(-50.0);
         assert!(!playback.running);
         assert_eq!(playback.offset, 0.0);
+    }
+
+    #[test]
+    fn words_per_minute_preserve_duration_and_progress_after_reflow() {
+        let mut playback = Playback {
+            end: 300.0,
+            ..Playback::default()
+        };
+        playback.toggle();
+
+        // A 120-word script at 120 words per minute takes 60 seconds.
+        playback.seek(playback.automatic_scroll(15.0, 120.0, 120));
+        assert_eq!(playback.offset, 75.0);
+
+        playback.resize_track(600.0);
+        assert_eq!(playback.offset, 150.0);
+        playback.seek(playback.offset + playback.automatic_scroll(45.0, 120.0, 120));
+        assert_eq!(playback.offset, 600.0);
+        assert!(!playback.running);
     }
 }

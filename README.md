@@ -34,13 +34,15 @@ cargo run --release --locked
 
 Горячие клавиши действуют, когда окно суфлёра в фокусе. Автопрокрутка продолжается при работе в другом окне и останавливается, когда последняя строка доходит до подсвеченной области.
 
+Скорость задаётся в словах в минуту и усредняется по сценарию. Например, 260 слов при скорости 130 слов/мин займут около двух минут. Шрифт и ширина окна меняют расстояние прокрутки, а время чтения остаётся тем же.
+
 ## Сборка установщика
 
 Соберите приложение для Windows x64 и передайте путь к исполняемому файлу в NSIS 3.11 или новее. Пример для PowerShell на Windows со стандартной целью Rust MSVC:
 
 ```powershell
 cargo build --release --locked
-makensis /DAPP_VERSION=0.1.1 /DAPP_EXE=../target/release/light-teleprompter.exe installer/windows.nsi
+makensis /DAPP_VERSION=0.1.2 /DAPP_EXE=../target/release/light-teleprompter.exe installer/windows.nsi
 ```
 
 Установщик появится в папке `installer`. Версия `APP_VERSION` должна совпадать с версией пакета в `Cargo.toml`.
