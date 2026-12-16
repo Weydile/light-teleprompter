@@ -35,6 +35,8 @@ VIAddVersionKey "FileDescription" "${PRODUCT} Setup"
 VIAddVersionKey "CompanyName" "Weydile"
 VIAddVersionKey "LegalCopyright" "Copyright Weydile"
 
+!define MUI_ICON "../assets/icon.ico"
+!define MUI_UNICON "../assets/icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\LightTeleprompter.exe"
 

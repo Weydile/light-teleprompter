@@ -373,9 +373,12 @@ fn set_window_level(ctx: &egui::Context, pinned: bool) {
 }
 
 fn main() -> eframe::Result {
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
+        .expect("embedded app icon must be a valid PNG");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("light-teleprompter")
+            .with_icon(icon)
             .with_inner_size([680.0, 340.0])
             .with_min_inner_size([410.0, 220.0])
             .with_always_on_top(),

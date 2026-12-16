@@ -40,7 +40,7 @@ cargo run --release --locked
 
 ```powershell
 cargo build --release --locked
-makensis /DAPP_VERSION=0.1.0 /DAPP_EXE=../target/release/light-teleprompter.exe installer/windows.nsi
+makensis /DAPP_VERSION=0.1.1 /DAPP_EXE=../target/release/light-teleprompter.exe installer/windows.nsi
 ```
 
 Установщик появится в папке `installer`. Версия `APP_VERSION` должна совпадать с версией пакета в `Cargo.toml`.
